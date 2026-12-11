@@ -1,0 +1,5 @@
+[
+  { "key": "picksPerMonth", "value": "2" },
+  { "key": "skipIfPresentedWithinMonths", "value": "12" },
+  { "key": "executiveMonths", "value": "12,1" }
+]

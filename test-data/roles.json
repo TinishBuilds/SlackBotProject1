@@ -1,0 +1,4 @@
+[
+  { "slackId": "U_TEST_KEN", "role": "executive", "mentorSlackId": "" },
+  { "slackId": "U_TEST_MIA", "role": "intern", "mentorSlackId": "U_TEST_REN" }
+]

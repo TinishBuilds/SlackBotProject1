@@ -1,0 +1,8 @@
+[
+  { "slackId": "U_TEST_AYA", "name": "Aya (test)", "category": "Full-time (mid-career)", "startDate": "2023-04-01", "endDate": null },
+  { "slackId": "U_TEST_KEN", "name": "Ken (test)", "category": "Full-time (mid-career)", "startDate": "2019-06-01", "endDate": null },
+  { "slackId": "U_TEST_MIA", "name": "Mia (test)", "category": "Intern", "startDate": "2026-12-01", "endDate": "2027-05-31" },
+  { "slackId": "U_TEST_REN", "name": "Ren (test)", "category": "Full-time (mid-career)", "startDate": "2024-09-01", "endDate": null },
+  { "slackId": "U_TEST_SORA", "name": "Sora (test)", "category": "Full-time (mid-career)", "startDate": "2022-01-10", "endDate": null },
+  { "slackId": "U_TEST_GUEST", "name": "Guest (test)", "category": "Guest", "startDate": "2025-01-01", "endDate": null }
+]

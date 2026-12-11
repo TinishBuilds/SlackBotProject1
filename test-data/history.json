@@ -1,0 +1,5 @@
+[
+  { "month": "2025-03", "slackId": "U_TEST_KEN", "outcome": "presented" },
+  { "month": "2026-05", "slackId": "U_TEST_SORA", "outcome": "presented" },
+  { "month": "2026-12", "slackId": "U_TEST_AYA", "outcome": "could-not" }
+]
