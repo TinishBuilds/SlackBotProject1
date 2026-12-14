@@ -10,7 +10,8 @@
   "scripts": {
     "start": "node src/index.js",
     "dry-run": "node src/dryRun.js",
-    "test": "node --test \"test/**/*.test.js\""
+    "test": "node --test \"test/**/*.test.js\"",
+    "check-slack": "node src/checkSlack.js"
   },
   "dependencies": {
     "@googleapis/sheets": "^18.3.0",

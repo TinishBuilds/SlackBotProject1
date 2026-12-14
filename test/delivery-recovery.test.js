@@ -168,3 +168,45 @@ test('Slack lookup finds only the bot\'s own tagged message for that month', asy
   const empty = createFindSent({ ...client, conversations: { ...client.conversations, history: async () => ({ messages: [] }) } });
   assert.equal(await empty({ channel: 'ORG', month: '2027-02' }), null);
 });
+
+test('Slack lookup: more pages than the limit counts as "unknown", not "not found"', async () => {
+  let calls = 0;
+  const client = {
+    auth: { test: async () => ({ user_id: 'BOT' }) },
+    conversations: {
+      open: async () => ({ channel: { id: 'D1' } }),
+      // Every page is full of other messages and says there is another page.
+      history: async () => {
+        calls += 1;
+        return { messages: [{ user: 'ORG', text: 'hi' }], response_metadata: { next_cursor: `p${calls + 1}` } };
+      },
+    },
+  };
+  const findSent = createFindSent(client, { maxPages: 2 });
+  await assert.rejects(findSent({ channel: 'ORG', month: '2027-02' }), /there are more/);
+  assert.equal(calls, 2);
+
+  // And the monthly job then sends nothing.
+  const { store } = setup();
+  await store.setHistory({ month: '2027-02', slackId: 'A', outcome: 'unsent' });
+  const sent = [];
+  await assert.rejects(
+    jobs.monthlySuggestion({ store, members, post: async (m) => sent.push(m), findSent, organizerId: 'ORG', today: day('2027-02-02') }),
+    /Nothing sent/,
+  );
+  assert.equal(sent.length, 0);
+});
+
+test('Slack lookup only reads messages from the start of that month (Tokyo time)', async () => {
+  const calls = [];
+  const client = {
+    auth: { test: async () => ({ user_id: 'BOT' }) },
+    conversations: {
+      open: async () => ({ channel: { id: 'D1' } }),
+      history: async (args) => { calls.push(args); return { messages: [] }; },
+    },
+  };
+  assert.equal(await createFindSent(client)({ channel: 'ORG', month: '2027-02' }), null);
+  // 1 Feb 2027 00:00 Tokyo = 31 Jan 15:00 UTC; minus one day for safety.
+  assert.equal(calls[0].oldest, String(Date.UTC(2027, 0, 30, 15) / 1000));
+});

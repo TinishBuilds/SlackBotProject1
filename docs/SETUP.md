@@ -101,11 +101,26 @@ The monthly message is sent once, even if Slack or the Sheet fails halfway.
 | Not sure if Slack got it (timeout, restart) | Looks for the message in Slack. If Slack can't be asked, it sends nothing that day and checks again the next workday. A late message is better than a double one. |
 
 How it finds the message: each monthly message carries a hidden tag with the month
-and the two picks (Slack "message metadata"). The bot looks for it in its last
-200 messages with Ochiai-san. Slack's own automatic resend is turned off, because
+and the two picks (Slack "message metadata"). The bot looks for it in its DM with
+Ochiai-san, from the start of that month. If there are too many messages to check
+them all (more than 2,000 that month), it counts as "not sure": nothing is sent. Slack's own automatic resend is turned off, because
 a resend can also cause a double message.
 
 Every failure is written to the bot's log.
+
+### Check this works before going live
+
+Do this once after installing the Slack app, and again if its permissions change.
+Keep `DRY_RUN=true` while you do it.
+
+1. Fill in `SLACK_BOT_TOKEN` in `.env`.
+2. Find **your own** Slack member ID (profile, ⋯, Copy member ID). Don't use Ochiai-san's.
+3. Run `npm run check-slack -- <your member ID>`.
+4. You get one short test message from the bot. The terminal should say **✅ OK**.
+
+If it says ❌, the bot can't read its own tag back. Usually the `im:history`
+permission is missing: add it, reinstall the app, and run the check again.
+Don't go live until it says ✅. A test workspace works too.
 
 ## 6. Fill in `.env`
 
