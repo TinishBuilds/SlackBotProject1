@@ -169,3 +169,13 @@ test('same data always gives the same answer', () => {
   const b = pickPresenters({ members: [...people].reverse(), targetMonth: '2027-03' });
   assert.deepEqual(ids(a), ids(b));
 });
+
+test("note for the organizer when someone couldn't present twice in a row", () => {
+  const result = pickPresenters({
+    members: [member('Twice'), member('A')],
+    history: [couldNot('Twice', '2026-12'), couldNot('Twice', '2027-01')],
+    targetMonth: '2027-02',
+  });
+  assert.equal(ids(result)[0], 'Twice');
+  assert.match(result.notes.join(' '), /Twice couldn't present 2 times in a row/);
+});

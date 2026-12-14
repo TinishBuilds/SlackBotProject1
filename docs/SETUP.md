@@ -8,16 +8,29 @@ You need Node.js 18 or newer.
 
 ```
 npm install
-npm test             # checks the picking rules (all should pass)
-npm run dry-run -- 2027-01
+npm test                        # checks everything (all should pass)
+npm run dry-run -- 2027-01      # the January 2027 suggestion
+npm run dry-run -- 2027-01-04   # everything the bot would do on 4 Jan 2027
 ```
 
-The dry run prints the message Ochiai-san would get for January 2027.
-It uses made-up people from `test-data/` and sends nothing.
+Dry runs use made-up people from `test-data/`. Nothing is sent or saved.
 
-## 2. Change the rules without code
+## 2. What the bot does, day by day
 
-Rules live in settings, not in the code:
+The bot checks every weekday at 10:00 Tokyo time. Weekends, Japanese public
+holidays and year-end days off are skipped.
+
+| When | What happens |
+|---|---|
+| 1st workday of the month | Ochiai-san gets 2 names, a reason for each, and a ready message to send them. Plus any new role answers to check. |
+| Ochiai-san taps | **Confirmed**, **Can't present**, or **Replaced by…** (pick a person). Every tap is saved. |
+| The 10th (or next workday) | If a pick has no tap yet, a short reminder to Ochiai-san. |
+| Any workday | New members get one question: their role and mentor. No answer after 7 days: one reminder. Still no answer: they count as a regular member. |
+
+Someone who can't present goes first next month. If they can't twice in a row,
+Ochiai-san gets a note.
+
+## 3. Change the rules without code
 
 | Setting | Default | Meaning |
 |---|---|---|
@@ -27,49 +40,60 @@ Rules live in settings, not in the code:
 | `newJoinerPriorityMonths` | 3 | How long new joiners keep top priority |
 | `newerMemberMonths` | 6 | "Newer" member, for pairing |
 | `leavingSoonMonths` | 2 | "Leaving soon", for interns about to leave |
-| `excludedCategories` | Guest | Member types never picked |
+| `excludedCategories` | Guest | Member types never picked or asked |
+| `cantAlertCount` | 2 | "Can't present" in a row before Ochiai-san gets a note |
+| `reminderDay` | 10 | Day of the reminder |
+| `extraDaysOff` | 12-29,12-30,12-31,01-02,01-03 | Company days off (month-day) |
+| `roleReminderDays` | 7 | Days before reminding about the role question |
+| `roleGiveUpDays` | 7 | Days after the reminder before giving up |
+| `roleQuestionsPerDay` | 20 | Most role questions sent in one day |
 | `messageTemplate` | (built in) | The "you've been selected" message. Use `{name}` and `{month}` |
 
-For testing, edit `test-data/settings.json`. Later, edit the Settings tab of the Sheet.
+For testing, edit `test-data/settings.json`. In real use, edit the Settings tab of the Sheet.
 
-## 3. Make the Slack app (needs a Slack admin)
+## 4. Make the Slack app (needs a Slack admin)
 
-1. Go to api.slack.com/apps and create a new app for the workspace.
-2. Turn on **Socket Mode**. Copy the app token (starts with `xapp-`).
-3. Under **OAuth & Permissions**, add the `chat:write` permission.
+1. Go to api.slack.com/apps, then **Create New App**, then **From an app manifest**.
+2. Paste in `slack-app-manifest.yml` from this project.
+3. Under **Basic Information**, make an **app-level token** with the `connections:write` scope. Copy it (starts with `xapp-`).
 4. Install the app. Copy the bot token (starts with `xoxb-`).
 5. Find Ochiai-san's Slack member ID: open their profile, click ⋯, then "Copy member ID".
 
-## 4. Make the Google Sheet
+## 5. Make the Google Sheet
 
 1. Create a Google Sheet with three tabs: **Roles**, **History**, **Settings**.
 2. Put these column names in row 1 of each tab:
-   - Roles: `slackId` | `role` | `mentorSlackId`
-   - History: `month` | `slackId` | `outcome`
-   - Settings: `key` | `value`
-3. `role` is one of: executive, employee, part-time, intern.
-   `month` looks like `2026-05`. `outcome` is `presented` or `could-not`.
-4. Fill History with past presenters, once we know where those records are.
-5. In Google Cloud, make a **service account** (a robot Google account) and download its key file.
+   - Roles: `slackId` `role` `mentorSlackId` `status` `askedOn` `remindedOn` `answeredOn` `approved`
+   - History: `month` `slackId` `outcome` `note` `updatedOn`
+   - Settings: `key` `value`
+3. Fill History with past presenters (one row each: `month` like `2026-05`, their Slack ID, outcome `presented`).
+   Tip: format the `month` column as plain text, so Sheets doesn't turn it into a date.
+4. Anyone known can be typed into Roles straight away (for example executives). They won't be asked.
+5. In Google Cloud, make a **service account** (a robot Google account) and download its key file (JSON).
 6. Share the Sheet with the service account's email, as Editor.
 
-## 5. Fill in `.env`
+What the bot writes:
+- History `outcome`: `suggested` (waiting for a tap), `presented`, or `could-not`.
+- Roles `status`: `asked`, `answered`, or `no-reply`. `approved`: `yes` or `fixed` once Ochiai-san checks it.
+
+Fixing anything by hand in the Sheet is fine. The bot reads it fresh every day.
+
+## 6. Fill in `.env`
 
 Copy `.env.example` to `.env` and fill it in. Keep `DRY_RUN=true` at first.
 The `.env` file and the key file hold secrets: never put them on GitHub.
 
-## 6. Start it
+## 7. Start it
 
 ```
 npm start
 ```
 
-The bot runs on the 1st workday of each month at 10:00 Tokyo time.
-With `DRY_RUN=true` it only prints the message. Switch to `false` when ready.
+With `DRY_RUN=true` it only prints what it would do. Switch to `false` when ready.
+It can run on the same machine as the Entry Exit Bot. It needs to stay running,
+for example with `pm2` (a tool that keeps Node programs running).
 
-## Not built yet
+## Maybe later
 
-- Buttons for Ochiai-san (Confirmed / Replaced / Can't) that save to History
-- Asking members their role and mentor
-- A reminder around the 10th
-- Japanese public holidays (weekends are already skipped)
+- Checking calendars before picking (needs admin approval)
+- A Japanese version of the messages (set `messageTemplate` in Settings for the presenter message today)

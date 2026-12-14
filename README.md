@@ -3,15 +3,24 @@
 A Slack bot that picks 2 presenters each month for Challenge Boundaries and
 sends Ochiai-san a message: who to contact, why, and a ready message to send them.
 
-**Status:** first version, for review. It picks presenters and writes the message.
-It has not been connected to Slack or Google yet. Everything runs on made-up test data.
+**Status:** complete, ready to connect. Not yet tried with the real Slack or Google
+Sheet, because no credentials are set up. Everything runs on made-up test data.
+
+## What it does
+
+- **1st workday:** Ochiai-san gets 2 names, a reason for each, and a ready message to send them
+- **Ochiai-san taps** Confirmed, Can't present, or Replaced by…, and every tap is saved
+- **The 10th:** a reminder if a pick has no tap yet
+- **New members** get one question (role and mentor), one reminder, then nothing more
+- **Once a month** Ochiai-san checks new role answers with one tap each
+- Weekends, Japanese holidays and year-end days off are skipped
 
 ## Try it
 
 ```
 npm install
 npm test
-npm run dry-run -- 2027-01
+npm run dry-run -- 2027-01-04
 ```
 
 Full steps: [docs/SETUP.md](docs/SETUP.md)
@@ -33,9 +42,11 @@ Full steps: [docs/SETUP.md](docs/SETUP.md)
 | Folder | What it does |
 |---|---|
 | `src/selection/` | The picking rules. No Slack or Google here, so it is easy to test |
-| `src/data/` | Reads the shared member list (read only) and the bot's Sheet |
-| `src/slack/` | Writes the message to Ochiai-san |
-| `test/` | Tests for the rules |
+| `src/data/` | Reads the shared member list (read only), reads and saves the bot's Sheet |
+| `src/slack/` | Every Slack message the bot sends |
+| `src/jobs.js` | What runs each day (suggestion, reminder, role questions) |
+| `src/actions.js` | What happens when someone taps a button |
+| `test/` | Tests |
 | `test-data/` | Made-up people for trying it out |
 
 ## Ground rules

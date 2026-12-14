@@ -1,46 +1,55 @@
-// Starts the bot: connects to Slack and runs once a month (1st workday, 10:00 Tokyo).
-// With DRY_RUN=true it prints the message instead of sending it.
+// Starts the bot: connects to Slack, listens for button taps, and checks each
+// workday at 10:00 Tokyo time what is due (suggestion, reminder, role questions).
+// With DRY_RUN=true it connects nothing and only prints what it would do.
 
 const cron = require('node-cron');
 const { App } = require('@slack/bolt');
 const { loadConfig } = require('./config');
-const { buildMonthlySuggestion } = require('./run');
-const { isFirstWorkday, tokyoToday } = require('./selection/schedule');
-
-async function runMonthly(app, config) {
-  const today = tokyoToday();
-  if (!isFirstWorkday(today.date)) return;
-  const { text, blocks } = await buildMonthlySuggestion(config, today.month);
-  if (config.dryRun || !app) {
-    console.log(`[dry run] Message for the organizer:\n${text}`);
-    return;
-  }
-  await app.client.chat.postMessage({ channel: config.organizerSlackId, text, blocks });
-  console.log(`Sent ${today.month} suggestion to the organizer.`);
-}
+const { createStore } = require('./run');
+const { readMemberList } = require('./data/memberList');
+const { tokyoToday } = require('./selection/schedule');
+const { blocksToText } = require('./slack/preview');
+const { registerActions } = require('./actions');
+const jobs = require('./jobs');
 
 async function main() {
   const config = loadConfig();
-  let app = null;
-  if (!config.dryRun) {
-    for (const key of ['slackBotToken', 'slackAppToken', 'organizerSlackId']) {
-      if (!config[key]) throw new Error(`Missing setting: ${key}. See docs/SETUP.md`);
-    }
-    app = new App({ token: config.slackBotToken, appToken: config.slackAppToken, socketMode: true });
+  for (const key of ['memberListFile', 'organizerSlackId']) {
+    if (!config[key]) throw new Error(`Missing setting: ${key}. See docs/SETUP.md`);
+  }
+  const store = createStore(config);
+  let post;
+
+  if (config.dryRun) {
+    post = async ({ channel, blocks }) => console.log(`[dry run] To ${channel}:\n${blocksToText(blocks)}\n`);
+  } else {
+    if (!config.slackBotToken || !config.slackAppToken) throw new Error('Missing Slack tokens. See docs/SETUP.md');
+    const app = new App({ token: config.slackBotToken, appToken: config.slackAppToken, socketMode: true });
+    registerActions(app, { store, today: () => tokyoToday() });
     await app.start();
+    post = (message) => app.client.chat.postMessage(message);
     console.log('Connected to Slack.');
   }
-  cron.schedule(config.cronSchedule, () => {
-    runMonthly(app, config).catch((err) => console.error(`Monthly run failed: ${err.message}`));
-  }, { timezone: 'Asia/Tokyo' });
-  console.log(`Waiting for the monthly run (${config.cronSchedule}, Tokyo time).`);
+
+  const runDaily = async () => {
+    try {
+      // Read the member list fresh every time, so joins and leaves are picked up.
+      const members = await readMemberList(config.memberListFile);
+      const done = await jobs.dailyCheck({ store, members, post, organizerId: config.organizerSlackId, today: tokyoToday() });
+      if (done.dayOff) return;
+      console.log(`Daily check done: ${JSON.stringify({
+        suggestion: !!done.suggestion, reminder: !!done.reminder, asked: done.roleQuestions.ask.length,
+      })}`);
+    } catch (err) {
+      console.error(`Daily check failed: ${err.message}`);
+    }
+  };
+
+  cron.schedule(config.cronSchedule, runDaily, { timezone: 'Asia/Tokyo' });
+  console.log(`Daily check scheduled (${config.cronSchedule}, Tokyo time).`);
 }
 
-if (require.main === module) {
-  main().catch((err) => {
-    console.error(err.message);
-    process.exit(1);
-  });
-}
-
-module.exports = { runMonthly };
+main().catch((err) => {
+  console.error(err.message);
+  process.exit(1);
+});

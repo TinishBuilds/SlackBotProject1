@@ -18,8 +18,9 @@ function loadConfig(env = process.env) {
     localDataFolder: env.LOCAL_DATA_FOLDER || 'test-data',
     googleSheetId: env.GOOGLE_SHEET_ID,
     googleServiceAccountFile: env.GOOGLE_SERVICE_ACCOUNT_FILE,
-    // 10:00 Tokyo time, Monday to Friday, days 1 to 7. The code then checks it is the 1st workday.
-    cronSchedule: env.CRON_SCHEDULE || '0 10 1-7 * 1-5',
+    // When the daily check runs: 10:00 Tokyo time, Monday to Friday.
+    // The code then decides what is due (1st workday, reminder day, role questions).
+    cronSchedule: env.CRON_SCHEDULE || '0 10 * * 1-5',
   };
 }
 

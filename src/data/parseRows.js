@@ -10,7 +10,8 @@ function clean(value) {
   return value === undefined || value === null ? '' : String(value).trim();
 }
 
-// Roles tab columns: slackId | role | mentorSlackId
+// Roles tab columns: slackId | role | mentorSlackId | status | ...
+// A role counts as soon as it is filled in (answers are used right away).
 function parseRoles(rows) {
   const roles = {};
   for (const row of rows) {
@@ -25,11 +26,19 @@ function parseRoles(rows) {
   return roles;
 }
 
-// History tab columns: month | slackId | outcome
+// Accepts "2026-05", "2026/05", "2026-05-01" or "2026/5/1" and returns "2026-05".
+function normalizeMonth(value) {
+  const match = /^(\d{4})[-/](\d{1,2})/.exec(clean(value));
+  return match ? `${match[1]}-${match[2].padStart(2, '0')}` : '';
+}
+
+// History tab columns: month | slackId | outcome | note | updatedOn
+// Only "presented" and "could-not" count for picking. "suggested" (waiting for the
+// organizer's tap) is ignored here.
 function parseHistory(rows) {
   return rows
     .map((row) => ({
-      month: clean(row.month).slice(0, 7),
+      month: normalizeMonth(row.month),
       memberId: clean(row.slackId),
       outcome: clean(row.outcome).toLowerCase(),
     }))
@@ -64,4 +73,4 @@ function rowsToObjects(values) {
   return rest.map((row) => Object.fromEntries(header.map((h, i) => [clean(h), row[i]])));
 }
 
-module.exports = { parseRoles, parseHistory, parseSettings, rowsToObjects, ROLES, OUTCOMES };
+module.exports = { parseRoles, parseHistory, parseSettings, rowsToObjects, normalizeMonth, ROLES, OUTCOMES };

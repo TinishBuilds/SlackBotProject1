@@ -15,6 +15,17 @@ module.exports = {
   leavingSoonMonths: 2,
   // Member-list categories that are never picked. Open question for Asna.
   excludedCategories: ['Guest'],
+  // After this many "can't present" in a row, the organizer gets a note.
+  cantAlertCount: 2,
+  // Day of the month for the reminder to the organizer (moves to the next workday if needed).
+  reminderDay: 10,
+  // Company days off besides weekends and Japanese public holidays, as MM-DD.
+  extraDaysOff: ['12-29', '12-30', '12-31', '01-02', '01-03'],
+  // Role and mentor question: remind after this many days, then give up after this many more.
+  roleReminderDays: 7,
+  roleGiveUpDays: 7,
+  // Most role questions sent per day (spreads out the first round).
+  roleQuestionsPerDay: 20,
   // Message the organizer sends to each presenter. Blank = built-in message.
   // {name} and {month} are filled in automatically.
   messageTemplate: '',

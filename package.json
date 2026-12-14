@@ -14,6 +14,7 @@
   },
   "dependencies": {
     "@googleapis/sheets": "^18.3.0",
+    "@holiday-jp/holiday_jp": "^2.5.2",
     "@slack/bolt": "^5.2.0",
     "dotenv": "^18.0.10",
     "node-cron": "^4.6.0"

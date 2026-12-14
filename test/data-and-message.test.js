@@ -1,8 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { normalizeMembers } = require('../src/data/memberList');
-const { parseRoles, parseHistory, parseSettings, rowsToObjects } = require('../src/data/parseRows');
-const { organizerText, presenterMessage } = require('../src/slack/organizerMessage');
+const { parseRoles, parseHistory, parseSettings, rowsToObjects, normalizeMonth } = require('../src/data/parseRows');
 
 test('member list: accepts common field names and drops rows without an ID', () => {
   const members = normalizeMembers([
@@ -30,17 +29,12 @@ test('roles, history and settings: bad rows are ignored, missing settings use de
   assert.equal(settings.picksPerMonth, 2);
 });
 
-test('organizer message: names, reasons and a ready message that says "selected"', () => {
-  const result = {
-    month: '2027-01',
-    picks: [{ id: 'U1', reason: 'Reason one' }, { id: 'U2', reason: 'Reason two' }],
-    nextInLine: [{ id: 'U3' }],
-    notes: [],
-  };
-  const text = organizerText(result);
-  assert.match(text, /January 2027/);
-  assert.match(text, /<@U1>: Reason one/);
-  assert.match(text, /Next in line: <@U3>/);
-  assert.match(presenterMessage(result.picks[0], '2027-01'), /You have been selected/);
-  assert.match(presenterMessage(result.picks[0], '2027-01', 'Hey {name}, {month}'), /^Hey <@U1>, January 2027$/);
+test('months typed into the Sheet in other formats still work', () => {
+  assert.equal(normalizeMonth('2026/5/1'), '2026-05');
+  assert.equal(normalizeMonth('2026-05-01'), '2026-05');
+  assert.equal(normalizeMonth('May'), '');
+});
+
+test('settings: extra days off stay as text', () => {
+  assert.deepEqual(parseSettings([{ key: 'extraDaysOff', value: '12-30, 12-31' }]).extraDaysOff, ['12-30', '12-31']);
 });

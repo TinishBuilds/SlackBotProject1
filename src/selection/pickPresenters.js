@@ -66,6 +66,17 @@ function owedSince(history, memberId, beforeMonth) {
   return presentedAfter ? null : lastCouldNot;
 }
 
+// How many "can't present" in a row, counting back from the most recent month.
+function cantInARow(history, memberId, beforeMonth) {
+  const rows = historyFor(history, memberId, beforeMonth).sort((a, b) => (a.month < b.month ? 1 : -1));
+  let count = 0;
+  for (const row of rows) {
+    if (row.outcome !== 'could-not') break;
+    count += 1;
+  }
+  return count;
+}
+
 // Is this person a member during the target month, and allowed to be picked?
 function isAvailable(member, targetMonth, settings) {
   if (settings.excludedCategories.some((c) => c.toLowerCase() === String(member.category || '').toLowerCase())) {
@@ -210,6 +221,13 @@ function pickPresenters({ members, roles = {}, history = [], settings, targetMon
     remaining = remaining.filter((c) => c.member.id !== pick.member.id);
   }
 
+  for (const pick of picks) {
+    const times = cantInARow(history, pick.member.id, targetMonth);
+    if (times >= s.cantAlertCount) {
+      notes.push(`${pick.member.name} couldn't present ${times} times in a row. You may want to check in with them.`);
+    }
+  }
+
   if (picks.length < s.picksPerMonth) {
     notes.push(`Only ${picks.length} of ${s.picksPerMonth} presenters could be picked. Please check the member list.`);
   }
@@ -233,6 +251,7 @@ module.exports = {
   effectiveRole,
   lastPresentedMonth,
   owedSince,
+  cantInARow,
   isAvailable,
   isNewer,
   rankMember,

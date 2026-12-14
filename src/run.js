@@ -1,29 +1,32 @@
-// One monthly run: read data, pick presenters, build the organizer's message.
+// Connects the pieces: which data store to use, and a dry-run version of it.
 
 const path = require('path');
-const { readMemberList } = require('./data/memberList');
-const { createLocalStore } = require('./data/localStore');
-const { createSheetStore } = require('./data/sheetStore');
-const { pickPresenters } = require('./selection/pickPresenters');
-const { organizerText, organizerBlocks, DEFAULT_TEMPLATE } = require('./slack/organizerMessage');
+const { createBotStore } = require('./data/botStore');
+const { createFileTables } = require('./data/fileTables');
+const { createSheetTables } = require('./data/sheetTables');
+const { tokyoToday } = require('./selection/schedule');
 
-function createStore(config) {
-  if (config.dataSource === 'local') return createLocalStore(path.resolve(config.localDataFolder));
-  return createSheetStore({ spreadsheetId: config.googleSheetId, keyFile: config.googleServiceAccountFile });
+function createTables(config) {
+  if (config.dataSource === 'local') return createFileTables(path.resolve(config.localDataFolder));
+  return createSheetTables({ spreadsheetId: config.googleSheetId, keyFile: config.googleServiceAccountFile });
 }
 
-async function buildMonthlySuggestion(config, targetMonth) {
-  if (!config.memberListFile) throw new Error('MEMBER_LIST_FILE is missing');
-  const store = createStore(config);
-  const [members, roles, history, settings] = await Promise.all([
-    readMemberList(config.memberListFile),
-    store.getRoles(),
-    store.getHistory(),
-    store.getSettings(),
-  ]);
-  const result = pickPresenters({ members, roles, history, settings, targetMonth });
-  const template = settings.messageTemplate || DEFAULT_TEMPLATE;
-  return { result, text: organizerText(result, template), blocks: organizerBlocks(result, template) };
+// Reads as normal, but only prints what it would have saved.
+function readOnly(tables, log = console.log) {
+  return {
+    readRows: tables.readRows,
+    async appendRow(tab, row) {
+      log(`  [dry run] would add to ${tab}: ${JSON.stringify(row)}`);
+    },
+    async updateRow(tab, index, row) {
+      log(`  [dry run] would change ${tab} row ${index + 2}: ${JSON.stringify(row)}`);
+    },
+  };
 }
 
-module.exports = { buildMonthlySuggestion, createStore };
+function createStore(config, { dryRun = config.dryRun, log, today = () => tokyoToday().iso } = {}) {
+  const tables = createTables(config);
+  return createBotStore(dryRun ? readOnly(tables, log) : tables, { today });
+}
+
+module.exports = { createStore, createTables, readOnly };
