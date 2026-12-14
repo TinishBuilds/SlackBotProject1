@@ -59,18 +59,28 @@ For testing, edit `test-data/settings.json`. In real use, edit the Settings tab 
 4. Install the app. Copy the bot token (starts with `xoxb-`).
 5. Find Ochiai-san's Slack member ID: open their profile, click ⋯, then "Copy member ID".
 
-## 5. Make the Google Sheet
+## 5. The Google Sheet
 
-1. Create a Google Sheet with three tabs: **Roles**, **History**, **Settings**.
-2. Put these column names in row 1 of each tab:
-   - Roles: `slackId` `role` `mentorSlackId` `status` `askedOn` `remindedOn` `answeredOn` `approved`
-   - History: `month` `slackId` `outcome` `note` `updatedOn`
-   - Settings: `key` `value`
-3. Fill History with past presenters (one row each: `month` like `2026-05`, their Slack ID, outcome `presented`).
-   Tip: format the `month` column as plain text, so Sheets doesn't turn it into a date.
-4. Anyone known can be typed into Roles straight away (for example executives). They won't be asked.
-5. In Google Cloud, make a **service account** (a robot Google account) and download its key file (JSON).
-6. Share the Sheet with the service account's email, as Editor.
+The bot uses [this Sheet](https://docs.google.com/spreadsheets/d/1pkqngOJB-Rgeh2oYK1BPYyog56F91q_eFRInfMjPFmQ/edit).
+Its ID is already in `.env.example`. It has these tabs:
+
+| Tab | What it holds |
+|---|---|
+| README / 説明 | How the Sheet works, in English and Japanese. The bot ignores it. |
+| Roles | `slackId` `role` `mentorSlackId` `status` `askedOn` `remindedOn` `answeredOn` `approved` |
+| History | `month` `slackId` `outcome` `note` `updatedOn` |
+| Settings | `key` `value`, plus a note column the bot ignores |
+
+Keep the tab names and the row-1 headings as they are. Keep months and dates as
+plain text (`2026-05`, `2026-12-01`), so Sheets doesn't turn them into dates.
+
+Before going live:
+1. **Clear the sample rows** in Roles and History. They are made-up people (U0EXAMPLE01 and so on).
+   Keep row 1 and the Settings tab.
+2. **Add past presenters** to History: one row each, with `month`, their Slack ID and outcome `presented`.
+3. **Type in roles you already know** (for example executives) in Roles. Those people won't be asked.
+4. In Google Cloud, make a **service account** (a robot Google account) and download its key file (JSON).
+5. **Share the Sheet** with the service account's email, as Editor.
 
 What the bot writes:
 - History `outcome`: `unsent` (being sent, or sending failed), `suggested` (sent, waiting for a tap), `presented`, `could-not`, or `not-sent` (picked in a failed attempt, then not picked on the retry; ignored).
