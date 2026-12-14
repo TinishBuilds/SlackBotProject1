@@ -142,3 +142,45 @@ test('role questions: one failed message does not stop the others', async () => 
   console.error = original;
   assert.deepEqual(tables.data.Roles.map((r) => r.slackId), ['B']);
 });
+
+test('only explicit false enables live delivery', () => {
+  const { loadConfig } = require('../src/config');
+  for (const DRY_RUN of [undefined, '', 'ture', 'true', '0']) {
+    assert.equal(loadConfig({ DRY_RUN }).dryRun, true);
+  }
+  assert.equal(loadConfig({ DRY_RUN: 'false' }).dryRun, false);
+});
+
+test('mentor alone leaves the role reminder pending', async () => {
+  const { store, post, sent } = setup({ Roles: [{ slackId: 'A', status: 'asked', askedOn: '2027-01-01' }] });
+  await actions.recordMentor(store, { id: 'A', mentorId: 'M', todayIso: '2027-01-02' });
+  await jobs.roleQuestions({ store, members: members.slice(0, 1), post, today: day('2027-02-01') });
+  assert.equal(sent.length, 1);
+  assert.equal((await store.getRoles()).A.mentorId, 'M');
+});
+
+test('simultaneous answers keep both fields in one row', async () => {
+  const { store } = setup();
+  await Promise.all([
+    actions.recordRole(store, { id: 'A', role: 'intern', todayIso: '2027-01-02' }),
+    actions.recordMentor(store, { id: 'A', mentorId: 'M', todayIso: '2027-01-02' }),
+  ]);
+  assert.equal((await store.getRoleRows()).length, 1);
+  assert.deepEqual((await store.getRoles()).A, { role: 'intern', mentorId: 'M' });
+});
+
+test('invalid replacements leave both picks unchanged', async () => {
+  const History = ['A', 'B'].map(slackId => ({ month: '2027-02', slackId, outcome: 'suggested' }));
+  const { store } = setup({ History });
+  for (const replacementId of ['A', 'B', '']) {
+    await assert.rejects(actions.recordReplaced(store, { month: '2027-02', id: 'A', replacementId }));
+  }
+  assert.deepEqual((await store.getMonthRows('2027-02')).map(r => r.outcome), ['suggested', 'suggested']);
+});
+
+test('large review lists fit into Slack messages with a header', async () => {
+  const Roles = Array.from({ length: 50 }, (_, i) => ({ slackId: 'U' + i, role: 'intern', answeredOn: '2027-01-20' }));
+  const { store, post, sent } = setup({ Roles });
+  await jobs.monthlySuggestion({ store, members, post, organizerId: 'ORG', today: day('2027-02-01') });
+  assert.deepEqual(sent.slice(1).map(m => m.blocks.length), [50, 2]);
+});

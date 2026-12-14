@@ -3,13 +3,9 @@
 
 require('dotenv').config({ quiet: true });
 
-function flag(value) {
-  return ['1', 'true', 'yes', 'on'].includes(String(value || '').toLowerCase());
-}
-
 function loadConfig(env = process.env) {
   return {
-    dryRun: flag(env.DRY_RUN),
+    dryRun: String(env.DRY_RUN).trim().toLowerCase() !== 'false',
     slackBotToken: env.SLACK_BOT_TOKEN,
     slackAppToken: env.SLACK_APP_TOKEN,
     organizerSlackId: env.ORGANIZER_SLACK_ID,

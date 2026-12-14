@@ -26,8 +26,9 @@ async function monthlySuggestion({ store, members, post, organizerId, today }) {
   }
 
   const toReview = answersToReview(await store.getRoleRows());
-  if (toReview.length) {
-    await post({ channel: organizerId, text: 'New role answers to check', blocks: blocks.roleSummaryBlocks(toReview) });
+  // One header plus up to 49 reviews per message.
+  for (let i = 0; i < toReview.length; i += 49) {
+    await post({ channel: organizerId, text: 'New role answers to check', blocks: blocks.roleSummaryBlocks(toReview.slice(i, i + 49)) });
   }
   return { result, reviewed: toReview.length };
 }

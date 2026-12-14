@@ -11,6 +11,9 @@ function createBotStore(tables, { today = () => new Date().toISOString().slice(0
     return { rows, index, row: index >= 0 ? rows[index] : null };
   }
 
+  // Serialize read-modify-write operations across the whole Roles table.
+  // Local storage rewrites the entire file even for different members.
+  let roleWrites = Promise.resolve();
   const store = {
     async getRoles() {
       return parseRoles(await tables.readRows('Roles'));
@@ -44,9 +47,13 @@ function createBotStore(tables, { today = () => new Date().toISOString().slice(0
 
     // Change some fields of a person's Roles row, or add the row.
     async updateRole(slackId, fields) {
-      const { row, index } = await findRow('Roles', (r) => String(r.slackId).trim() === slackId);
-      if (!row) return tables.appendRow('Roles', { slackId, ...fields });
-      return tables.updateRow('Roles', index, { ...row, ...fields });
+      const write = roleWrites.then(async () => {
+        const { row, index } = await findRow('Roles', (r) => String(r.slackId).trim() === slackId);
+        if (!row) return tables.appendRow('Roles', { slackId, ...fields });
+        return tables.updateRow('Roles', index, { ...row, ...fields });
+      });
+      roleWrites = write.catch(() => {}); // A failed save must not block later writes.
+      return write;
     },
   };
   return store;

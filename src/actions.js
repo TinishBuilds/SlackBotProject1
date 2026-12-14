@@ -15,6 +15,10 @@ async function recordCant(store, { month, id }) {
 }
 
 async function recordReplaced(store, { month, id, replacementId }) {
+  const rows = await store.getMonthRows(month);
+  if (!replacementId || replacementId === id || rows.some(r =>
+    String(r.slackId).trim() === replacementId && ['suggested', 'presented'].includes(String(r.outcome).trim())
+  )) throw new Error('Choose a different person who is not already presenting this month.');
   await store.setHistory({ month, slackId: id, outcome: 'could-not', note: `Replaced by ${replacementId}` });
   await store.setHistory({ month, slackId: replacementId, outcome: 'presented', note: `Replaced ${id}` });
 }
@@ -27,7 +31,7 @@ async function recordRole(store, { id, role, todayIso }) {
 }
 
 async function recordMentor(store, { id, mentorId, todayIso }) {
-  await store.updateRole(id, { mentorSlackId: mentorId || '', status: 'answered', answeredOn: todayIso, approved: '' });
+  await store.updateRole(id, { mentorSlackId: mentorId || '', answeredOn: todayIso, approved: '' });
 }
 
 // ---- Organizer review of role answers ----
