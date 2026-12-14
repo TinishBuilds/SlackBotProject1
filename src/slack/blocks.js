@@ -94,13 +94,14 @@ const STATUS_TEXT = {
   replaced: (id, by) => `🔁 ${mention(id)} replaced by ${mention(by)}. ${mention(id)} goes first next month.`,
 };
 
-function blocksAfterTap(blocks, month, id, status, replacementId) {
+function blocksAfterTap(blocks, month, id, status, replacementId, warnings = []) {
   const actionsId = `pick_actions|${month}|${id}`;
   const statusId = `pick_status|${month}|${id}`;
   return blocks.flatMap((block) => {
     if (block.block_id === statusId) return []; // an older status line is replaced
     if (block.block_id !== actionsId) return [block];
-    const statusBlock = context(STATUS_TEXT[status](id, replacementId), { block_id: statusId });
+    const warning = warnings.length ? `\n⚠️ Please check ${mention(replacementId)}: ${warnings.join('; ')}` : '';
+    const statusBlock = context(STATUS_TEXT[status](id, replacementId) + warning, { block_id: statusId });
     if (status === 'cant') {
       // Keep "Replaced by…" so the organizer can add the replacement later.
       return [statusBlock, { ...block, elements: block.elements.filter((e) => e.action_id === 'pick_replaced') }];

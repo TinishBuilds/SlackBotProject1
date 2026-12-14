@@ -25,7 +25,7 @@ async function main() {
   } else {
     if (!config.slackBotToken || !config.slackAppToken) throw new Error('Missing Slack tokens. See docs/SETUP.md');
     const app = new App({ token: config.slackBotToken, appToken: config.slackAppToken, socketMode: true });
-    registerActions(app, { store, today: () => tokyoToday() });
+    registerActions(app, { store, today: () => tokyoToday(), getMembers: () => readMemberList(config.memberListFile) });
     await app.start();
     post = (message) => app.client.chat.postMessage(message);
     console.log('Connected to Slack.');
@@ -37,8 +37,11 @@ async function main() {
       const members = await readMemberList(config.memberListFile);
       const done = await jobs.dailyCheck({ store, members, post, organizerId: config.organizerSlackId, today: tokyoToday() });
       if (done.dayOff) return;
+      for (const [job, message] of Object.entries(done.errors || {})) console.error(`${job} failed: ${message}`);
       console.log(`Daily check done: ${JSON.stringify({
-        suggestion: !!done.suggestion, reminder: !!done.reminder, asked: done.roleQuestions.ask.length,
+        suggestionSent: !!(done.suggestion && done.suggestion.result),
+        reminder: !!done.reminder,
+        asked: done.roleQuestions ? done.roleQuestions.ask.length : 0,
       })}`);
     } catch (err) {
       console.error(`Daily check failed: ${err.message}`);

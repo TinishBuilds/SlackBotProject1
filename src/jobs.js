@@ -4,33 +4,50 @@
 
 const { pickPresenters } = require('./selection/pickPresenters');
 const { planRoleQuestions, answersToReview } = require('./selection/roleQuestions');
-const { isWorkday, isFirstWorkday, isReminderDay } = require('./selection/schedule');
+const { isWorkday, isReminderDay } = require('./selection/schedule');
 const blocks = require('./slack/blocks');
 
-// 1st workday: pick presenters and send the suggestion, plus role answers to check.
+// From the 1st workday: pick presenters and send the suggestion, plus role answers to check.
+// Runs every workday but only sends once a month. If sending fails, it tries again
+// the next workday. Order matters:
+//   1. save the picks as "unsent"   (Sheet down? stop here, nothing was sent)
+//   2. send the Slack message        (Slack down? stays "unsent", retried next workday)
+//   3. mark the picks "suggested"    (only now does the month count as sent)
 async function monthlySuggestion({ store, members, post, organizerId, today }) {
   const month = today.month;
   const existing = await store.getMonthRows(month);
-  if (existing.length) return { skipped: `A suggestion for ${month} was already made.` };
+  if (existing.some((r) => String(r.outcome).trim() !== 'unsent')) {
+    return { skipped: `A suggestion for ${month} was already made.` };
+  }
 
   const [roles, history, settings] = await Promise.all([store.getRoles(), store.getHistory(), store.getSettings()]);
   const result = pickPresenters({ members, roles, history, settings, targetMonth: month });
 
+  for (const p of result.picks) {
+    await store.setHistory({ month, slackId: p.id, outcome: 'unsent', note: p.reason });
+  }
   await post({
     channel: organizerId,
     text: blocks.suggestionText(result),
     blocks: blocks.suggestionBlocks(result, settings.messageTemplate),
   });
   for (const p of result.picks) {
-    await store.addHistory({ month, slackId: p.id, outcome: 'suggested', note: p.reason });
+    await store.setHistory({ month, slackId: p.id, outcome: 'suggested' });
   }
 
+  // Role answers are extra: a failure here is logged and doesn't undo the suggestion.
   const toReview = answersToReview(await store.getRoleRows());
-  // One header plus up to 49 reviews per message.
+  let reviewFailed = 0;
+  // One header plus up to 49 reviews per message (Slack allows 50 blocks).
   for (let i = 0; i < toReview.length; i += 49) {
-    await post({ channel: organizerId, text: 'New role answers to check', blocks: blocks.roleSummaryBlocks(toReview.slice(i, i + 49)) });
+    try {
+      await post({ channel: organizerId, text: 'New role answers to check', blocks: blocks.roleSummaryBlocks(toReview.slice(i, i + 49)) });
+    } catch (err) {
+      reviewFailed += 1;
+      console.error(`Could not send role answers to check: ${err.message}`);
+    }
   }
-  return { result, reviewed: toReview.length };
+  return { result, reviewed: toReview.length, reviewFailed };
 }
 
 // Around the 10th: remind the organizer about picks with no tap yet.
@@ -78,14 +95,25 @@ async function roleQuestions({ store, members, post, today }) {
 }
 
 // Runs once each workday morning and decides what is due today.
+// Each job runs on its own: one failing doesn't stop the others.
 async function dailyCheck(deps) {
   const settings = await deps.store.getSettings();
-  const done = {};
   // Nothing is sent on weekends, Japanese public holidays or extra days off.
   if (!isWorkday(deps.today.date, settings.extraDaysOff)) return { dayOff: true };
-  if (isFirstWorkday(deps.today.date, settings.extraDaysOff)) done.suggestion = await monthlySuggestion(deps);
-  if (isReminderDay(deps.today.date, settings.reminderDay, settings.extraDaysOff)) done.reminder = await organizerReminder(deps);
-  done.roleQuestions = await roleQuestions(deps);
+  const done = { errors: {} };
+  const attempt = async (name, fn) => {
+    try {
+      done[name] = await fn();
+    } catch (err) {
+      done.errors[name] = err.message;
+      console.error(`${name} failed: ${err.message}`);
+    }
+  };
+  await attempt('suggestion', () => monthlySuggestion(deps));
+  if (isReminderDay(deps.today.date, settings.reminderDay, settings.extraDaysOff)) {
+    await attempt('reminder', () => organizerReminder(deps));
+  }
+  await attempt('roleQuestions', () => roleQuestions(deps));
   return done;
 }
 

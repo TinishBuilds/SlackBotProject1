@@ -38,9 +38,9 @@ async function main() {
   console.log(`DRY RUN for ${today.iso}: nothing is sent or saved.`);
   const deps = { store, members, post, organizerId, today };
   const done = /^\d{4}-\d{2}$/.test(arg || '') ? { suggestion: await jobs.monthlySuggestion(deps) } : await jobs.dailyCheck(deps);
-  if (done.suggestion && done.suggestion.skipped) console.log(done.suggestion.skipped);
   if (done.dayOff) console.log('Day off (weekend or holiday): nothing would happen.');
-  else if (!done.suggestion && !done.reminder) console.log('(Not the 1st workday or reminder day, so only role questions were checked.)');
+  if (done.suggestion && done.suggestion.skipped) console.log(done.suggestion.skipped);
+  for (const [job, message] of Object.entries(done.errors || {})) console.log(`${job} failed: ${message}`);
 }
 
 main().catch((err) => {

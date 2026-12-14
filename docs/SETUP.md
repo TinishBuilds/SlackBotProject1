@@ -22,8 +22,8 @@ holidays and year-end days off are skipped.
 
 | When | What happens |
 |---|---|
-| 1st workday of the month | Ochiai-san gets 2 names, a reason for each, and a ready message to send them. Plus any new role answers to check. |
-| Ochiai-san taps | **Confirmed**, **Can't present**, or **Replaced by…** (pick a person). Every tap is saved. |
+| 1st workday of the month (or the next workday, if sending failed) | Ochiai-san gets 2 names, a reason for each, and a ready message to send them. Plus any new role answers to check. |
+| Ochiai-san taps | **Confirmed**, **Can't present**, or **Replaced by…** (pick a person). Every tap is saved. If the replacement is unusual (not on the member list, a guest, already presented this year), the bot says so but still saves it. |
 | The 10th (or next workday) | If a pick has no tap yet, a short reminder to Ochiai-san. |
 | Any workday | New members get one question: their role and mentor. No answer after 7 days: one reminder. Still no answer: they count as a regular member. |
 
@@ -73,7 +73,7 @@ For testing, edit `test-data/settings.json`. In real use, edit the Settings tab 
 6. Share the Sheet with the service account's email, as Editor.
 
 What the bot writes:
-- History `outcome`: `suggested` (waiting for a tap), `presented`, or `could-not`.
+- History `outcome`: `unsent` (Slack message not sent yet, tried again next workday), `suggested` (waiting for a tap), `presented`, or `could-not`.
 - Roles `status`: `asked`, `answered`, or `no-reply`. `approved`: `yes` or `fixed` once Ochiai-san checks it.
 
 Fixing anything by hand in the Sheet is fine. The bot reads it fresh every day.
@@ -90,7 +90,7 @@ npm start
 ```
 
 With `DRY_RUN=true` it only prints what it would do. Switch to `false` when ready.
-It can run on the same machine as the Entry Exit Bot. It needs to stay running,
+Run only one copy at a time. It can run on the same machine as the Entry Exit Bot. It needs to stay running,
 for example with `pm2` (a tool that keeps Node programs running).
 
 ## Maybe later

@@ -3,6 +3,7 @@
 
 const blocks = require('./slack/blocks');
 const { ROLES } = require('./data/parseRows');
+const { replacementWarnings } = require('./selection/replacementCheck');
 
 // ---- Organizer taps on the monthly suggestion ----
 
@@ -14,13 +15,19 @@ async function recordCant(store, { month, id }) {
   await store.setHistory({ month, slackId: id, outcome: 'could-not', note: 'Could not present' });
 }
 
-async function recordReplaced(store, { month, id, replacementId }) {
-  const rows = await store.getMonthRows(month);
-  if (!replacementId || replacementId === id || rows.some(r =>
-    String(r.slackId).trim() === replacementId && ['suggested', 'presented'].includes(String(r.outcome).trim())
-  )) throw new Error('Choose a different person who is not already presenting this month.');
-  await store.setHistory({ month, slackId: id, outcome: 'could-not', note: `Replaced by ${replacementId}` });
-  await store.setHistory({ month, slackId: replacementId, outcome: 'presented', note: `Replaced ${id}` });
+// The check and both saves run together, so two taps at once can't both pick the same person.
+async function recordReplaced(store, { month, id, replacementId, warnings = [] }) {
+  return store.exclusive(async (tx) => {
+    const rows = await tx.getMonthRows(month);
+    const taken = rows.some((r) => String(r.slackId).trim() === replacementId
+      && ['suggested', 'presented'].includes(String(r.outcome).trim()));
+    if (!replacementId || replacementId === id || taken) {
+      throw new Error('Choose a different person who is not already presenting this month.');
+    }
+    const check = warnings.length ? ` (check: ${warnings.join('; ')})` : '';
+    await tx.setHistory({ month, slackId: id, outcome: 'could-not', note: `Replaced by ${replacementId}` });
+    await tx.setHistory({ month, slackId: replacementId, outcome: 'presented', note: `Replaced ${id}${check}` });
+  });
 }
 
 // ---- Member answers to the role and mentor question ----
@@ -49,7 +56,7 @@ async function recordReview(store, { value }) {
 
 // ---- Slack wiring ----
 
-function registerActions(app, { store, today }) {
+function registerActions(app, { store, today, getMembers = async () => null }) {
   const updateMessage = (client, body, newBlocks) => client.chat.update({
     channel: body.channel.id,
     ts: body.message.ts,
@@ -86,8 +93,13 @@ function registerActions(app, { store, today }) {
   app.action('pick_replaced', safely(async ({ action, body, client }) => {
     const [, month, id] = action.block_id.split('|');
     const replacementId = action.selected_user;
-    await recordReplaced(store, { month, id, replacementId });
-    await updateMessage(client, body, blocks.blocksAfterTap(body.message.blocks, month, id, 'replaced', replacementId));
+    // Warn (don't block) if the replacement is outside the usual rules.
+    const roster = await getMembers().catch(() => null);
+    const warnings = roster
+      ? replacementWarnings({ members: roster, history: await store.getHistory(), settings: await store.getSettings(), month, replacementId })
+      : [];
+    await recordReplaced(store, { month, id, replacementId, warnings });
+    await updateMessage(client, body, blocks.blocksAfterTap(body.message.blocks, month, id, 'replaced', replacementId, warnings));
   }));
 
   app.action(/^role_answer_/, safely(async ({ action, body, client }) => {
