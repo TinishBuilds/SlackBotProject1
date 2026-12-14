@@ -1,0 +1,23 @@
+# Paste this into api.slack.com/apps > Create New App > From an app manifest.
+display_information:
+  name: Challenge Boundaries Bot
+  description: Picks 2 Challenge Boundaries presenters each month.
+features:
+  app_home:
+    messages_tab_enabled: true
+    messages_tab_read_only_enabled: false
+  bot_user:
+    display_name: Challenge Boundaries Bot
+    always_online: true
+oauth_config:
+  scopes:
+    bot:
+      - chat:write
+      - im:write
+      - im:history
+settings:
+  interactivity:
+    is_enabled: true
+  socket_mode_enabled: true
+  org_deploy_enabled: false
+  token_rotation_enabled: false
