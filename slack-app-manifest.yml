@@ -14,6 +14,7 @@ oauth_config:
     bot:
       - chat:write
       - im:write
+      - im:history
 settings:
   interactivity:
     is_enabled: true

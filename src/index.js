@@ -10,6 +10,7 @@ const { readMemberList } = require('./data/memberList');
 const { tokyoToday } = require('./selection/schedule');
 const { blocksToText } = require('./slack/preview');
 const { registerActions } = require('./actions');
+const { createFindSent } = require('./slack/findSent');
 const jobs = require('./jobs');
 
 async function main() {
@@ -19,15 +20,24 @@ async function main() {
   }
   const store = createStore(config);
   let post;
+  let findSent;
 
   if (config.dryRun) {
     post = async ({ channel, blocks }) => console.log(`[dry run] To ${channel}:\n${blocksToText(blocks)}\n`);
   } else {
     if (!config.slackBotToken || !config.slackAppToken) throw new Error('Missing Slack tokens. See docs/SETUP.md');
-    const app = new App({ token: config.slackBotToken, appToken: config.slackAppToken, socketMode: true });
+    const app = new App({
+      token: config.slackBotToken,
+      appToken: config.slackAppToken,
+      socketMode: true,
+      // No automatic resend: a retried post that had actually arrived would show up twice.
+      // The daily check retries safely instead (see monthlySuggestion in jobs.js).
+      clientOptions: { retryConfig: { retries: 0 } },
+    });
     registerActions(app, { store, today: () => tokyoToday(), getMembers: () => readMemberList(config.memberListFile) });
     await app.start();
     post = (message) => app.client.chat.postMessage(message);
+    findSent = createFindSent(app.client);
     console.log('Connected to Slack.');
   }
 
@@ -35,7 +45,7 @@ async function main() {
     try {
       // Read the member list fresh every time, so joins and leaves are picked up.
       const members = await readMemberList(config.memberListFile);
-      const done = await jobs.dailyCheck({ store, members, post, organizerId: config.organizerSlackId, today: tokyoToday() });
+      const done = await jobs.dailyCheck({ store, members, post, findSent, organizerId: config.organizerSlackId, today: tokyoToday() });
       if (done.dayOff) return;
       for (const [job, message] of Object.entries(done.errors || {})) console.error(`${job} failed: ${message}`);
       console.log(`Daily check done: ${JSON.stringify({

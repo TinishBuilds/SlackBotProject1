@@ -73,10 +73,29 @@ For testing, edit `test-data/settings.json`. In real use, edit the Settings tab 
 6. Share the Sheet with the service account's email, as Editor.
 
 What the bot writes:
-- History `outcome`: `unsent` (Slack message not sent yet, tried again next workday), `suggested` (waiting for a tap), `presented`, or `could-not`.
+- History `outcome`: `unsent` (being sent, or sending failed), `suggested` (sent, waiting for a tap), `presented`, `could-not`, or `not-sent` (picked in a failed attempt, then not picked on the retry; ignored).
 - Roles `status`: `asked`, `answered`, or `no-reply`. `approved`: `yes` or `fixed` once Ochiai-san checks it.
 
 Fixing anything by hand in the Sheet is fine. The bot reads it fresh every day.
+
+## If something fails
+
+The monthly message is sent once, even if Slack or the Sheet fails halfway.
+
+| What happened | What the bot does next workday |
+|---|---|
+| Sheet save failed before sending | Nothing was sent. Tries again. |
+| Slack failed | Tries again. |
+| Slack got the message, then the Sheet save failed | Finds the message in Slack, fixes the Sheet. No second message. |
+| Only one of the two picks was saved as sent | Fixes the other one, so both get the reminder. |
+| Not sure if Slack got it (timeout, restart) | Looks for the message in Slack. If Slack can't be asked, it sends nothing that day and checks again the next workday. A late message is better than a double one. |
+
+How it finds the message: each monthly message carries a hidden tag with the month
+and the two picks (Slack "message metadata"). The bot looks for it in its last
+200 messages with Ochiai-san. Slack's own automatic resend is turned off, because
+a resend can also cause a double message.
+
+Every failure is written to the bot's log.
 
 ## 6. Fill in `.env`
 
